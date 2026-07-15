@@ -1,0 +1,58 @@
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+enum Role {
+  ADMIN
+  EMPLOYEE
+}
+
+enum Status {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model User {
+  id                  String    @id @default(uuid())
+  name                String
+  email               String    @unique
+  password            String // Hashed
+  role                Role      @default(EMPLOYEE)
+  targetHoursPerMonth Int       @default(160)
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+  timeLogs            TimeLog[]
+}
+
+model Project {
+  id          String    @id @default(uuid())
+  name        String    @unique
+  description String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  timeLogs    TimeLog[]
+}
+
+model TimeLog {
+  id                String   @id @default(uuid())
+  userId            String
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  projectId         String
+  project           Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  description       String
+  startTime         DateTime
+  endTime           DateTime
+  durationInMinutes Int
+  status            Status   @default(PENDING)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  @@index([userId])
+  @@index([projectId])
+}
