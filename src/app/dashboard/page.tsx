@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { 
   Play, 
+  Pause,
   Square, 
   Plus, 
   Trash2, 
@@ -58,7 +59,9 @@ export default function Dashboard() {
 
   // Live Timer States
   const [timerActive, setTimerActive] = useState(false);
+  const [timerPaused, setTimerPaused] = useState(false);
   const [timerStartTime, setTimerStartTime] = useState<number | null>(null);
+  const [accumulatedSeconds, setAccumulatedSeconds] = useState(0);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [showStopModal, setShowStopModal] = useState(false);
   const [liveLogProjectId, setLiveLogProjectId] = useState('');
@@ -122,12 +125,20 @@ export default function Dashboard() {
   useEffect(() => {
     const savedStartTime = localStorage.getItem('timer_start_time');
     const savedActive = localStorage.getItem('timer_active');
+    const savedPaused = localStorage.getItem('timer_paused');
+    const savedAccumulated = localStorage.getItem('timer_accumulated_seconds');
     
+    const parsedAccumulated = savedAccumulated ? parseInt(savedAccumulated, 10) : 0;
+    setAccumulatedSeconds(parsedAccumulated);
+
     if (savedActive === 'true' && savedStartTime) {
       const parsedStartTime = parseInt(savedStartTime, 10);
       setTimerActive(true);
       setTimerStartTime(parsedStartTime);
-      setElapsedSeconds(Math.floor((Date.now() - parsedStartTime) / 1000));
+      setElapsedSeconds(parsedAccumulated + Math.floor((Date.now() - parsedStartTime) / 1000));
+    } else if (savedPaused === 'true') {
+      setTimerPaused(true);
+      setElapsedSeconds(parsedAccumulated);
     }
   }, []);
 
@@ -136,22 +147,55 @@ export default function Dashboard() {
     let interval: NodeJS.Timeout;
     if (timerActive && timerStartTime) {
       interval = setInterval(() => {
-        setElapsedSeconds(Math.floor((Date.now() - timerStartTime) / 1000));
+        setElapsedSeconds(accumulatedSeconds + Math.floor((Date.now() - timerStartTime) / 1000));
       }, 1000);
     }
     return () => clearInterval(interval);
-  }, [timerActive, timerStartTime]);
+  }, [timerActive, timerStartTime, accumulatedSeconds]);
 
   // Start Timer
   const handleStartTimer = () => {
     const startTime = Date.now();
     localStorage.setItem('timer_start_time', startTime.toString());
     localStorage.setItem('timer_active', 'true');
+    localStorage.setItem('timer_paused', 'false');
+    localStorage.setItem('timer_accumulated_seconds', '0');
     setTimerStartTime(startTime);
     setTimerActive(true);
+    setTimerPaused(false);
+    setAccumulatedSeconds(0);
     setElapsedSeconds(0);
     setErrorMsg('');
     setSuccessMsg('');
+  };
+
+  // Pause Timer
+  const handlePauseTimer = () => {
+    if (!timerActive || !timerStartTime) return;
+    const currentElapsed = accumulatedSeconds + Math.floor((Date.now() - timerStartTime) / 1000);
+    
+    localStorage.setItem('timer_active', 'false');
+    localStorage.setItem('timer_paused', 'true');
+    localStorage.setItem('timer_accumulated_seconds', currentElapsed.toString());
+    localStorage.removeItem('timer_start_time');
+    
+    setAccumulatedSeconds(currentElapsed);
+    setElapsedSeconds(currentElapsed);
+    setTimerActive(false);
+    setTimerPaused(true);
+    setTimerStartTime(null);
+  };
+
+  // Resume Timer
+  const handleResumeTimer = () => {
+    const startTime = Date.now();
+    localStorage.setItem('timer_start_time', startTime.toString());
+    localStorage.setItem('timer_active', 'true');
+    localStorage.setItem('timer_paused', 'false');
+    
+    setTimerStartTime(startTime);
+    setTimerActive(true);
+    setTimerPaused(false);
   };
 
   // Stop Timer (Open dialog)
@@ -167,7 +211,7 @@ export default function Dashboard() {
   // Save Live Timer Log
   const handleSubmitLiveLog = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!timerStartTime) return;
+    if (elapsedSeconds <= 0) return;
     if (!liveLogProjectId) {
       setErrorMsg('Please select a project');
       return;
@@ -183,13 +227,15 @@ export default function Dashboard() {
 
     try {
       const endTime = Date.now();
+      const calculatedStartTime = endTime - (elapsedSeconds * 1000);
+      
       const res = await fetch('/api/timelogs', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           projectId: liveLogProjectId,
           description: liveLogDescription,
-          startTime: new Date(timerStartTime).toISOString(),
+          startTime: new Date(calculatedStartTime).toISOString(),
           endTime: new Date(endTime).toISOString(),
           isLive: true, // Live logs are approved instantly
         }),
@@ -203,8 +249,12 @@ export default function Dashboard() {
       // Reset timer
       localStorage.removeItem('timer_start_time');
       localStorage.removeItem('timer_active');
+      localStorage.removeItem('timer_paused');
+      localStorage.removeItem('timer_accumulated_seconds');
       setTimerActive(false);
+      setTimerPaused(false);
       setTimerStartTime(null);
+      setAccumulatedSeconds(0);
       setElapsedSeconds(0);
       setLiveLogDescription('');
       setShowStopModal(false);
@@ -436,6 +486,11 @@ export default function Dashboard() {
                     <span className="h-2 w-2 rounded-full bg-emerald-400" />
                     Tracking
                   </span>
+                ) : timerPaused ? (
+                  <span className="flex items-center gap-1.5 text-xs text-amber-400 font-semibold bg-amber-950/60 px-2.5 py-1 rounded-full border border-amber-800 animate-pulse">
+                    <span className="h-2 w-2 rounded-full bg-amber-400" />
+                    Paused
+                  </span>
                 ) : (
                   <span className="text-xs text-slate-500 font-medium">Idle</span>
                 )}
@@ -451,26 +506,57 @@ export default function Dashboard() {
                     Started at {new Date(timerStartTime).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}
                   </span>
                 )}
+                {timerPaused && (
+                  <span className="text-xs text-slate-505 mt-3 flex items-center gap-1 text-amber-400 font-medium animate-pulse">
+                    Session Paused
+                  </span>
+                )}
               </div>
 
               {/* Action Buttons */}
               <div className="mt-4">
-                {!timerActive ? (
+                {!timerActive && !timerPaused ? (
                   <button
                     onClick={handleStartTimer}
-                    className="w-full flex items-center justify-center gap-2 bg-indigo-600 hover:bg-indigo-500 active:bg-indigo-700 text-white font-semibold py-3 px-4 rounded-xl transition-all shadow-lg hover:shadow-indigo-500/20"
+                    className="w-full flex items-center justify-center gap-2 bg-indigo-600 hover:bg-indigo-500 active:bg-indigo-700 text-white font-semibold py-3 px-4 rounded-xl transition-all shadow-lg hover:shadow-indigo-500/20 cursor-pointer"
                   >
-                    <Play className="h-5 w-5 fill-white text-indigo-600" />
+                    <Play className="h-5 w-5 fill-white text-indigo-650" />
                     Start Live Log
                   </button>
+                ) : timerActive ? (
+                  <div className="flex gap-4">
+                    <button
+                      onClick={handlePauseTimer}
+                      className="flex-1 flex items-center justify-center gap-2 bg-amber-600 hover:bg-amber-500 active:bg-amber-700 text-white font-semibold py-3 px-4 rounded-xl transition-all shadow-lg hover:shadow-amber-500/20 cursor-pointer"
+                    >
+                      <Pause className="h-5 w-5 fill-white text-amber-600" />
+                      Pause
+                    </button>
+                    <button
+                      onClick={handleStopTimer}
+                      className="flex-1 flex items-center justify-center gap-2 bg-rose-600 hover:bg-rose-500 active:bg-rose-700 text-white font-semibold py-3 px-4 rounded-xl transition-all shadow-lg hover:shadow-rose-500/20 cursor-pointer"
+                    >
+                      <Square className="h-5 w-5 fill-white text-rose-650" />
+                      Stop & Save
+                    </button>
+                  </div>
                 ) : (
-                  <button
-                    onClick={handleStopTimer}
-                    className="w-full flex items-center justify-center gap-2 bg-rose-600 hover:bg-rose-500 active:bg-rose-700 text-white font-semibold py-3 px-4 rounded-xl transition-all shadow-lg hover:shadow-rose-500/20"
-                  >
-                    <Square className="h-5 w-5 fill-white text-rose-600" />
-                    Stop & Save
-                  </button>
+                  <div className="flex gap-4">
+                    <button
+                      onClick={handleResumeTimer}
+                      className="flex-1 flex items-center justify-center gap-2 bg-indigo-600 hover:bg-indigo-500 active:bg-indigo-700 text-white font-semibold py-3 px-4 rounded-xl transition-all shadow-lg hover:shadow-indigo-500/20 cursor-pointer"
+                    >
+                      <Play className="h-5 w-5 fill-white text-indigo-600" />
+                      Resume
+                    </button>
+                    <button
+                      onClick={handleStopTimer}
+                      className="flex-1 flex items-center justify-center gap-2 bg-rose-600 hover:bg-rose-500 active:bg-rose-700 text-white font-semibold py-3 px-4 rounded-xl transition-all shadow-lg hover:shadow-rose-500/20 cursor-pointer"
+                    >
+                      <Square className="h-5 w-5 fill-white text-rose-650" />
+                      Stop & Save
+                    </button>
+                  </div>
                 )}
               </div>
             </div>
