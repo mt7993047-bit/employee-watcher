@@ -16,7 +16,8 @@ import {
   RefreshCw,
   Search,
   Check,
-  X
+  X,
+  Plus
 } from 'lucide-react';
 import {
   BarChart,
@@ -85,6 +86,11 @@ export default function AdminDashboard() {
   // UI state
   const [mounted, setMounted] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
+
+  // Project creation states
+  const [newProjectName, setNewProjectName] = useState('');
+  const [newProjectDesc, setNewProjectDesc] = useState('');
+  const [creatingProject, setCreatingProject] = useState(false);
 
   // Fetch all admin statistics and records
   const loadAdminData = useCallback(async (isSilent = false) => {
@@ -166,6 +172,46 @@ export default function AdminDashboard() {
       setErrorMsg(err.message || 'An error occurred during log review');
     } finally {
       setActionLoading(null);
+    }
+  };
+
+  // Create New Project
+  const handleCreateProject = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newProjectName.trim()) {
+      setErrorMsg('Project name is required');
+      return;
+    }
+
+    setCreatingProject(true);
+    setErrorMsg('');
+    setSuccessMsg('');
+
+    try {
+      const res = await fetch('/api/projects', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: newProjectName.trim(),
+          description: newProjectDesc.trim(),
+        }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || 'Failed to create project');
+      }
+
+      setSuccessMsg(`Project "${newProjectName}" created successfully!`);
+      setNewProjectName('');
+      setNewProjectDesc('');
+      
+      // Reload projects and other data silently
+      await loadAdminData(true);
+    } catch (err: any) {
+      setErrorMsg(err.message || 'An error occurred while creating project');
+    } finally {
+      setCreatingProject(false);
     }
   };
 
@@ -622,36 +668,91 @@ export default function AdminDashboard() {
         {/* BOTTOM SECTION (Bar Chart and Employee Performance List) */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
 
-          {/* Bar Chart (Span 1) */}
-          <div className="lg:col-span-1 bg-slate-900 border border-slate-800 rounded-2xl shadow-xl p-6 flex flex-col min-h-[480px]">
-            <h2 className="text-lg font-semibold mb-6 flex items-center gap-2">
-              <TrendingUp className="h-5 w-5 text-indigo-400" />
-              Hours Logged per Employee
-            </h2>
+          {/* Column 1: Bar Chart & Create Project (Span 1) */}
+          <div className="flex flex-col gap-8 lg:col-span-1">
+            
+            {/* Bar Chart */}
+            <div className="bg-slate-900 border border-slate-800 rounded-2xl shadow-xl p-6 flex flex-col h-[380px]">
+              <h2 className="text-lg font-semibold mb-6 flex items-center gap-2">
+                <TrendingUp className="h-5 w-5 text-indigo-400" />
+                Hours Logged per Employee
+              </h2>
 
-            {barChartData.length === 0 ? (
-              <div className="flex-1 flex flex-col items-center justify-center text-slate-500">
-                <p className="text-sm">No employee hours to chart.</p>
-                <p className="text-xs text-slate-600">Hours must be approved to display metrics.</p>
-              </div>
-            ) : (
-              <div className="flex-1 w-full h-[320px]">
-                {mounted && (
-                  <ResponsiveContainer width="100%" height="100%">
-                    <BarChart data={barChartData} margin={{ top: 5, right: 5, left: -25, bottom: 5 }}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
-                      <XAxis dataKey="name" stroke="#64748b" fontSize={11} tickLine={false} />
-                      <YAxis stroke="#64748b" fontSize={11} tickLine={false} />
-                      <Tooltip
-                        formatter={(value) => [`${value} hrs`, 'Work Hours']}
-                        contentStyle={{ backgroundColor: '#0f172a', borderColor: '#1e293b', borderRadius: '8px' }}
-                      />
-                      <Bar dataKey="Hours" fill="#6366f1" radius={[4, 4, 0, 0]} />
-                    </BarChart>
-                  </ResponsiveContainer>
-                )}
-              </div>
-            )}
+              {barChartData.length === 0 ? (
+                <div className="flex-1 flex flex-col items-center justify-center text-slate-500">
+                  <p className="text-sm">No employee hours to chart.</p>
+                  <p className="text-xs text-slate-600">Hours must be approved to display metrics.</p>
+                </div>
+              ) : (
+                <div className="flex-1 w-full h-[220px]">
+                  {mounted && (
+                    <ResponsiveContainer width="100%" height="100%">
+                      <BarChart data={barChartData} margin={{ top: 5, right: 5, left: -25, bottom: 5 }}>
+                        <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
+                        <XAxis dataKey="name" stroke="#64748b" fontSize={11} tickLine={false} />
+                        <YAxis stroke="#64748b" fontSize={11} tickLine={false} />
+                        <Tooltip
+                          formatter={(value) => [`${value} hrs`, 'Work Hours']}
+                          contentStyle={{ backgroundColor: '#0f172a', borderColor: '#1e293b', borderRadius: '8px' }}
+                        />
+                        <Bar dataKey="Hours" fill="#6366f1" radius={[4, 4, 0, 0]} />
+                      </BarChart>
+                    </ResponsiveContainer>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* Create Project Form */}
+            <div className="bg-slate-900 border border-slate-800 rounded-2xl shadow-xl p-6 flex flex-col">
+              <h2 className="text-lg font-semibold mb-4 flex items-center gap-2">
+                <Building className="h-5 w-5 text-indigo-400" />
+                Create New Project / Restaurant
+              </h2>
+              
+              <form onSubmit={handleCreateProject} className="space-y-4">
+                <div>
+                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
+                    Project / Restaurant Name
+                  </label>
+                  <input
+                    type="text"
+                    value={newProjectName}
+                    onChange={(e) => setNewProjectName(e.target.value)}
+                    placeholder="e.g. Downtown Kitchen, North Branch"
+                    className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-sm text-slate-100 placeholder-slate-600 focus:outline-none focus:border-indigo-500"
+                    required
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
+                    Description (Optional)
+                  </label>
+                  <input
+                    type="text"
+                    value={newProjectDesc}
+                    onChange={(e) => setNewProjectDesc(e.target.value)}
+                    placeholder="e.g. Main kitchen and dining areas"
+                    className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-sm text-slate-100 placeholder-slate-600 focus:outline-none focus:border-indigo-500"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  disabled={creatingProject}
+                  className="w-full flex items-center justify-center gap-2 bg-indigo-600 hover:bg-indigo-500 active:bg-indigo-700 text-white font-semibold py-2.5 px-4 rounded-xl transition-all shadow-md hover:shadow-indigo-500/10 cursor-pointer"
+                >
+                  {creatingProject ? (
+                    <Loader2 className="h-4.5 w-4.5 animate-spin" />
+                  ) : (
+                    <>
+                      <Plus className="h-4.5 w-4.5" />
+                      Add Project
+                    </>
+                  )}
+                </button>
+              </form>
+            </div>
+
           </div>
 
           {/* Employee Performance List (Span 2) */}
