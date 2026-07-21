@@ -74,7 +74,7 @@ export async function POST(request: Request) {
     }
 
     const body = await request.json();
-    const { projectId, description, startTime, endTime, isLive } = body;
+    const { projectId, description, startTime, endTime, isLive, breakMinutes } = body;
 
     // Validation
     if (!projectId || !description || !startTime || !endTime) {
@@ -113,8 +113,10 @@ export async function POST(request: Request) {
       );
     }
 
-    // Calculate duration in minutes (minimum 1 minute)
-    const durationInMinutes = Math.max(1, Math.round((end.getTime() - start.getTime()) / 60000));
+    // Calculate duration in minutes (minimum 1 minute) after subtracting breaks
+    const rawMinutes = Math.round((end.getTime() - start.getTime()) / 60000);
+    const breakMin = parseInt(breakMinutes, 10) || 0;
+    const durationInMinutes = Math.max(1, rawMinutes - breakMin);
 
     // Live tracking logs are pre-approved; manual past logs require manager approval (PENDING)
     const status = isLive ? 'APPROVED' : 'PENDING';

@@ -72,6 +72,7 @@ export default function Dashboard() {
   const [manualDescription, setManualDescription] = useState('');
   const [manualStartDateTime, setManualStartDateTime] = useState('');
   const [manualEndDateTime, setManualEndDateTime] = useState('');
+  const [manualBreakMinutes, setManualBreakMinutes] = useState('0');
 
   // Load User, Projects, and logs
   const fetchData = useCallback(async () => {
@@ -300,6 +301,18 @@ export default function Dashboard() {
       return;
     }
 
+    // Validate break minutes
+    const rawMinutes = Math.round((endDateTime.getTime() - startDateTime.getTime()) / 60000);
+    const breakMin = parseInt(manualBreakMinutes || '0', 10);
+    if (isNaN(breakMin) || breakMin < 0) {
+      setErrorMsg('Break minutes must be a positive number');
+      return;
+    }
+    if (breakMin >= rawMinutes) {
+      setErrorMsg('Break time cannot exceed or equal total work time');
+      return;
+    }
+
     setSubmitting(true);
 
     try {
@@ -311,6 +324,7 @@ export default function Dashboard() {
           description: manualDescription,
           startTime: startDateTime.toISOString(),
           endTime: endDateTime.toISOString(),
+          breakMinutes: breakMin,
           isLive: false, // Manual logs require admin approval (PENDING)
         }),
       });
@@ -323,6 +337,7 @@ export default function Dashboard() {
       setManualDescription('');
       setManualStartDateTime('');
       setManualEndDateTime('');
+      setManualBreakMinutes('0');
       setSuccessMsg('Manual time log submitted for admin approval!');
       
       // Refresh logs
@@ -630,6 +645,21 @@ export default function Dashboard() {
                       required
                     />
                   </div>
+                </div>
+
+                {/* Break Time (Minutes) */}
+                <div>
+                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
+                    Break Time (Minutes)
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    value={manualBreakMinutes}
+                    onChange={(e) => setManualBreakMinutes(e.target.value)}
+                    placeholder="e.g. 30"
+                    className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-sm text-slate-100 placeholder-slate-600 focus:outline-none focus:border-indigo-500"
+                  />
                 </div>
 
                 {/* Submit Manual Log */}
