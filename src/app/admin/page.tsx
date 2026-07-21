@@ -290,7 +290,8 @@ export default function AdminDashboard() {
       new Date(log.startTime).toLocaleDateString()
     ]);
 
-    const csvContent = [headers.join(','), ...rows.map((row) => row.join(','))].join('\n');
+    // Prepend UTF-8 BOM (\ufeff) to make Excel display Arabic characters correctly
+    const csvContent = '\ufeff' + [headers.join(','), ...rows.map((row) => row.join(','))].join('\n');
     
     // Create Blob and trigger download
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
@@ -923,7 +924,8 @@ export default function AdminDashboard() {
                                   new Date(log.startTime).toLocaleDateString()
                                 ]);
 
-                                const csvContent = [headers.join(','), ...rows.map((row) => row.join(','))].join('\n');
+                                // Prepend UTF-8 BOM (\ufeff) to make Excel display Arabic characters correctly
+                                const csvContent = '\ufeff' + [headers.join(','), ...rows.map((row) => row.join(','))].join('\n');
                                 const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
                                 const url = URL.createObjectURL(blob);
                                 const link = document.createElement('a');
