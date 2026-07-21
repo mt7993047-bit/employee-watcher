@@ -17,7 +17,8 @@ import {
   Search,
   Check,
   X,
-  Plus
+  Plus,
+  Trash2
 } from 'lucide-react';
 import {
   BarChart,
@@ -91,6 +92,10 @@ export default function AdminDashboard() {
   const [newProjectName, setNewProjectName] = useState('');
   const [newProjectDesc, setNewProjectDesc] = useState('');
   const [creatingProject, setCreatingProject] = useState(false);
+
+  // View Log History & Delete states
+  const [viewLogsEmployee, setViewLogsEmployee] = useState<Employee | null>(null);
+  const [deleteLogLoading, setDeleteLogLoading] = useState<string | null>(null);
 
   // Fetch all admin statistics and records
   const loadAdminData = useCallback(async (isSilent = false) => {
@@ -212,6 +217,32 @@ export default function AdminDashboard() {
       setErrorMsg(err.message || 'An error occurred while creating project');
     } finally {
       setCreatingProject(false);
+    }
+  };
+
+  // Handle Delete Log (Admin can delete any log)
+  const handleDeleteLog = async (id: string) => {
+    if (!confirm('Are you sure you want to delete this time log?')) return;
+    setDeleteLogLoading(id);
+    setErrorMsg('');
+    setSuccessMsg('');
+
+    try {
+      const res = await fetch(`/api/timelogs/${id}`, {
+        method: 'DELETE',
+      });
+
+      if (!res.ok) {
+        const errorData = await res.json();
+        throw new Error(errorData.error || 'Failed to delete time log');
+      }
+
+      setSuccessMsg('Time log deleted successfully');
+      await loadAdminData(true);
+    } catch (err: any) {
+      setErrorMsg(err.message || 'Failed to delete time log');
+    } finally {
+      setDeleteLogLoading(null);
     }
   };
 
@@ -846,43 +877,52 @@ export default function AdminDashboard() {
                           </div>
                         </td>
 
-                        {/* Actions / Individual Export */}
+                        {/* Actions / Individual Export & View History */}
                         <td className="py-4 text-right">
-                          <button
-                            onClick={() => {
-                              const empLogs = timeLogs.filter((log) => log.userId === emp.id && log.status === 'APPROVED');
-                              if (empLogs.length === 0) {
-                                alert('No approved time logs to export for this employee.');
-                                return;
-                              }
-                              
-                              const headers = ['Log ID', 'Project', 'Description', 'Start Time', 'End Time', 'Duration (Min)', 'Hours', 'Date Tracked'];
-                              const rows = empLogs.map((log) => [
-                                log.id,
-                                log.project?.name || 'N/A',
-                                `"${(log.description || '').replace(/"/g, '""')}"`,
-                                log.startTime,
-                                log.endTime,
-                                log.durationInMinutes,
-                                (log.durationInMinutes / 60).toFixed(2),
-                                new Date(log.startTime).toLocaleDateString()
-                              ]);
+                          <div className="flex justify-end gap-2">
+                            <button
+                              onClick={() => setViewLogsEmployee(emp)}
+                              className="text-indigo-400 hover:text-indigo-350 font-medium text-xs bg-slate-900 border border-slate-800 hover:border-slate-700 px-2.5 py-1.5 rounded-lg transition-all cursor-pointer"
+                              title="View Log History"
+                            >
+                              History
+                            </button>
+                            <button
+                              onClick={() => {
+                                const empLogs = timeLogs.filter((log) => log.userId === emp.id && log.status === 'APPROVED');
+                                if (empLogs.length === 0) {
+                                  alert('No approved time logs to export for this employee.');
+                                  return;
+                                }
+                                
+                                const headers = ['Log ID', 'Project', 'Description', 'Start Time', 'End Time', 'Duration (Min)', 'Hours', 'Date Tracked'];
+                                const rows = empLogs.map((log) => [
+                                  log.id,
+                                  log.project?.name || 'N/A',
+                                  `"${(log.description || '').replace(/"/g, '""')}"`,
+                                  log.startTime,
+                                  log.endTime,
+                                  log.durationInMinutes,
+                                  (log.durationInMinutes / 60).toFixed(2),
+                                  new Date(log.startTime).toLocaleDateString()
+                                ]);
 
-                              const csvContent = [headers.join(','), ...rows.map((row) => row.join(','))].join('\n');
-                              const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-                              const url = URL.createObjectURL(blob);
-                              const link = document.createElement('a');
-                              link.setAttribute('href', url);
-                              link.setAttribute('download', `timelogs_${emp.name.replace(/\s+/g, '_')}_export.csv`);
-                              document.body.appendChild(link);
-                              link.click();
-                              document.body.removeChild(link);
-                            }}
-                            className="text-indigo-400 hover:text-indigo-300 font-medium text-xs bg-slate-900 border border-slate-800 hover:border-slate-700 px-2.5 py-1.5 rounded-lg transition-all"
-                            title="Export Employee Logs"
-                          >
-                            Export
-                          </button>
+                                const csvContent = [headers.join(','), ...rows.map((row) => row.join(','))].join('\n');
+                                const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+                                const url = URL.createObjectURL(blob);
+                                const link = document.createElement('a');
+                                link.setAttribute('href', url);
+                                link.setAttribute('download', `timelogs_${emp.name.replace(/\s+/g, '_')}_export.csv`);
+                                document.body.appendChild(link);
+                                link.click();
+                                document.body.removeChild(link);
+                              }}
+                              className="text-slate-400 hover:text-slate-350 font-medium text-xs bg-slate-900 border border-slate-800 hover:border-slate-700 px-2.5 py-1.5 rounded-lg transition-all cursor-pointer"
+                              title="Export Employee Logs"
+                            >
+                              Export
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     ))}
@@ -895,6 +935,112 @@ export default function AdminDashboard() {
         </div>
 
       </main>
+
+      {/* VIEW HISTORY MODAL */}
+      {viewLogsEmployee && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+          <div className="w-full max-w-4xl bg-gradient-to-b from-slate-900 to-slate-950 border border-slate-800 rounded-2xl shadow-2xl p-6 relative max-h-[90vh] flex flex-col">
+            <button
+              onClick={() => setViewLogsEmployee(null)}
+              className="absolute right-4 top-4 text-slate-500 hover:text-slate-200 transition-colors p-1 cursor-pointer"
+              title="Close Modal"
+            >
+              <X className="h-5 w-5" />
+            </button>
+
+            <h3 className="text-xl font-bold text-slate-100 mb-2">Time Log History</h3>
+            <p className="text-sm text-slate-400 mb-6">
+              Reviewing all logged hours for <span className="font-semibold text-indigo-400">{viewLogsEmployee.name}</span> ({viewLogsEmployee.email}).
+            </p>
+
+            <div className="overflow-y-auto flex-1 pr-1">
+              {timeLogs.filter(log => log.userId === viewLogsEmployee.id).length === 0 ? (
+                <div className="text-center py-12 text-slate-500">
+                  <Clock className="h-10 w-10 text-slate-700 mx-auto mb-2" />
+                  <p className="text-sm">No time logs recorded for this employee.</p>
+                </div>
+              ) : (
+                <table className="w-full text-left text-sm border-collapse">
+                  <thead>
+                    <tr className="border-b border-slate-800 text-slate-400 uppercase tracking-wider text-xs font-semibold">
+                      <th className="pb-3 pr-4">Project</th>
+                      <th className="pb-3 pr-4">Description</th>
+                      <th className="pb-3 pr-4">Date & Time</th>
+                      <th className="pb-3 pr-4 text-center">Duration</th>
+                      <th className="pb-3 pr-4">Status</th>
+                      <th className="pb-3 text-right">Delete</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-800/40">
+                    {timeLogs
+                      .filter(log => log.userId === viewLogsEmployee.id)
+                      .map((log) => (
+                        <tr key={log.id} className="hover:bg-slate-800/10">
+                          {/* Project */}
+                          <td className="py-3 pr-4 font-semibold text-slate-200">{log.project?.name}</td>
+                          
+                          {/* Description */}
+                          <td className="py-3 pr-4 text-slate-350 max-w-[200px] truncate" title={log.description}>
+                            {log.description}
+                          </td>
+                          
+                          {/* Time */}
+                          <td className="py-3 pr-4 text-slate-400 text-xs">
+                            <div>{new Date(log.startTime).toLocaleDateString()}</div>
+                            <div className="text-slate-500">
+                              {new Date(log.startTime).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })} - {new Date(log.endTime).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}
+                            </div>
+                          </td>
+                          
+                          {/* Duration */}
+                          <td className="py-3 pr-4 text-center font-mono">
+                            {log.durationInMinutes >= 60
+                              ? `${Math.floor(log.durationInMinutes / 60)}h ${log.durationInMinutes % 60}m`
+                              : `${log.durationInMinutes}m`}
+                          </td>
+                          
+                          {/* Status */}
+                          <td className="py-3 pr-4">
+                            {log.status === 'APPROVED' && (
+                              <span className="text-xs font-semibold text-emerald-400 bg-emerald-950/60 border border-emerald-900/60 px-2 py-0.5 rounded-full">
+                                Approved
+                              </span>
+                            )}
+                            {log.status === 'PENDING' && (
+                              <span className="text-xs font-semibold text-amber-400 bg-amber-950/60 border border-amber-900/60 px-2 py-0.5 rounded-full">
+                                Pending
+                              </span>
+                            )}
+                            {log.status === 'REJECTED' && (
+                              <span className="text-xs font-semibold text-rose-400 bg-rose-950/60 border border-rose-900/60 px-2 py-0.5 rounded-full">
+                                Rejected
+                              </span>
+                            )}
+                          </td>
+                          
+                          {/* Delete Action */}
+                          <td className="py-3 text-right">
+                            {deleteLogLoading === log.id ? (
+                              <Loader2 className="h-4 w-4 animate-spin text-rose-500 inline text-right" />
+                            ) : (
+                              <button
+                                onClick={() => handleDeleteLog(log.id)}
+                                className="text-slate-500 hover:text-rose-400 p-1 hover:bg-slate-800 rounded transition-all cursor-pointer"
+                                title="Delete Log"
+                              >
+                                <Trash2 className="h-4 w-4" />
+                              </button>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                  </tbody>
+                </table>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
 
     </div>
   );
