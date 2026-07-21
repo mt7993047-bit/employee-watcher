@@ -97,6 +97,12 @@ export default function AdminDashboard() {
   const [viewLogsEmployee, setViewLogsEmployee] = useState<Employee | null>(null);
   const [deleteLogLoading, setDeleteLogLoading] = useState<string | null>(null);
 
+  // Click-to-Expand Description states
+  const [expandedLogIds, setExpandedLogIds] = useState<Record<string, boolean>>({});
+  const toggleExpandLog = (id: string) => {
+    setExpandedLogIds(prev => ({ ...prev, [id]: !prev[id] }));
+  };
+
   // Fetch all admin statistics and records
   const loadAdminData = useCallback(async (isSilent = false) => {
     if (!isSilent) setLoading(true);
@@ -582,9 +588,19 @@ export default function AdminDashboard() {
                           </span>
                         </td>
 
-                        {/* Activity */}
-                        <td className="py-4 pr-4 text-slate-300 max-w-[150px] truncate" title={log.description}>
-                          {log.description}
+                        {/* Activity (Click to Expand) */}
+                        <td 
+                          className="py-4 pr-4 text-slate-300 cursor-pointer hover:text-slate-100 max-w-[180px] break-words select-none"
+                          onClick={() => toggleExpandLog(log.id)}
+                          title="Click to expand/collapse description"
+                        >
+                          {expandedLogIds[log.id] ? (
+                            <div className="whitespace-pre-wrap text-xs bg-slate-950/90 p-2.5 rounded-xl border border-slate-800/60 leading-relaxed max-w-[280px]">
+                              {log.description}
+                            </div>
+                          ) : (
+                            <div className="truncate text-sm">{log.description}</div>
+                          )}
                         </td>
 
                         {/* Date & Time */}
@@ -979,9 +995,19 @@ export default function AdminDashboard() {
                           {/* Project */}
                           <td className="py-3 pr-4 font-semibold text-slate-200">{log.project?.name}</td>
                           
-                          {/* Description */}
-                          <td className="py-3 pr-4 text-slate-350 max-w-[200px] truncate" title={log.description}>
-                            {log.description}
+                          {/* Description (Click to Expand) */}
+                          <td 
+                            className="py-3 pr-4 text-slate-355 cursor-pointer hover:text-slate-100 max-w-[200px] break-words select-none"
+                            onClick={() => toggleExpandLog(log.id)}
+                            title="Click to expand/collapse description"
+                          >
+                            {expandedLogIds[log.id] ? (
+                              <div className="whitespace-pre-wrap text-xs bg-slate-950/90 p-2.5 rounded-xl border border-slate-800/60 leading-relaxed max-w-[280px]">
+                                {log.description}
+                              </div>
+                            ) : (
+                              <div className="truncate text-sm">{log.description}</div>
+                            )}
                           </td>
                           
                           {/* Time */}
