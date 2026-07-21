@@ -70,9 +70,8 @@ export default function Dashboard() {
   // Manual Form States
   const [manualProjectId, setManualProjectId] = useState('');
   const [manualDescription, setManualDescription] = useState('');
-  const [manualDate, setManualDate] = useState('');
-  const [manualStartTime, setManualStartTime] = useState('');
-  const [manualEndTime, setManualEndTime] = useState('');
+  const [manualStartDateTime, setManualStartDateTime] = useState('');
+  const [manualEndDateTime, setManualEndDateTime] = useState('');
 
   // Load User, Projects, and logs
   const fetchData = useCallback(async () => {
@@ -283,13 +282,13 @@ export default function Dashboard() {
       setErrorMsg('Please enter a description');
       return;
     }
-    if (!manualDate || !manualStartTime || !manualEndTime) {
-      setErrorMsg('Please complete all date and time fields');
+    if (!manualStartDateTime || !manualEndDateTime) {
+      setErrorMsg('Please complete both start and end date/time fields');
       return;
     }
 
-    const startDateTime = new Date(`${manualDate}T${manualStartTime}`);
-    const endDateTime = new Date(`${manualDate}T${manualEndTime}`);
+    const startDateTime = new Date(manualStartDateTime);
+    const endDateTime = new Date(manualEndDateTime);
 
     if (isNaN(startDateTime.getTime()) || isNaN(endDateTime.getTime())) {
       setErrorMsg('Invalid date or time entry');
@@ -297,7 +296,7 @@ export default function Dashboard() {
     }
 
     if (endDateTime <= startDateTime) {
-      setErrorMsg('End time must be later than start time');
+      setErrorMsg('End date/time must be later than start date/time');
       return;
     }
 
@@ -322,9 +321,8 @@ export default function Dashboard() {
       }
 
       setManualDescription('');
-      setManualDate('');
-      setManualStartTime('');
-      setManualEndTime('');
+      setManualStartDateTime('');
+      setManualEndDateTime('');
       setSuccessMsg('Manual time log submitted for admin approval!');
       
       // Refresh logs
@@ -606,41 +604,30 @@ export default function Dashboard() {
                   />
                 </div>
 
-                {/* Date */}
-                <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
-                    Work Date
-                  </label>
-                  <input
-                    type="date"
-                    value={manualDate}
-                    onChange={(e) => setManualDate(e.target.value)}
-                    className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-sm text-slate-100 focus:outline-none focus:border-indigo-500"
-                  />
-                </div>
-
-                {/* Start & End Times */}
-                <div className="grid grid-cols-2 gap-4">
+                {/* Start & End Date/Times */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div>
                     <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
-                      Start Time
+                      Start Date & Time
                     </label>
                     <input
-                      type="time"
-                      value={manualStartTime}
-                      onChange={(e) => setManualStartTime(e.target.value)}
+                      type="datetime-local"
+                      value={manualStartDateTime}
+                      onChange={(e) => setManualStartDateTime(e.target.value)}
                       className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-sm text-slate-100 focus:outline-none focus:border-indigo-500"
+                      required
                     />
                   </div>
                   <div>
                     <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
-                      End Time
+                      End Date & Time
                     </label>
                     <input
-                      type="time"
-                      value={manualEndTime}
-                      onChange={(e) => setManualEndTime(e.target.value)}
+                      type="datetime-local"
+                      value={manualEndDateTime}
+                      onChange={(e) => setManualEndDateTime(e.target.value)}
                       className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-sm text-slate-100 focus:outline-none focus:border-indigo-500"
+                      required
                     />
                   </div>
                 </div>
